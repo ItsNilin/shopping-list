@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopping List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f4;
+    --surface: #ffffff;
+    --ink: #1c2530;
+    --muted: #5d6b7a;
+    --line: #d5dce3;
+    --accent: #1f5f8b;
+    --accent-ink: #ffffff;
+    --focus: #1f5f8b;
+    --radius: 14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12171d;
+      --surface: #1b232c;
+      --ink: #e8edf2;
+      --muted: #9aa9b8;
+      --line: #2d3946;
+      --accent: #6db3e3;
+      --accent-ink: #0d1a24;
+      --focus: #6db3e3;
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 1.05rem;
+    line-height: 1.4;
+    padding: 1.25rem 1rem 3rem;
+  }
+  main { max-width: 980px; margin: 0 auto; }
+
+  h1 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 0.25rem; }
+  .hint { color: var(--muted); margin: 0 0 1.1rem; font-size: 0.95rem; max-width: 60ch; }
+
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* Add row */
+  .add { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; align-items: center; }
+  .add input[type="text"] {
+    flex: 1 1 14rem; min-width: 0;
+    padding: 0.7rem 0.9rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--surface);
+  }
+  select {
+    padding: 0.7rem 0.6rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--surface); max-width: 100%;
+  }
+  .btn {
+    padding: 0.7rem 1rem; border-radius: 10px; border: 1.5px solid var(--line);
+    background: var(--surface); font-weight: 600;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.danger { color: #b3261e; }
+  @media (prefers-color-scheme: dark) { .btn.danger { color: #ff8a80; } }
+  .link { background: none; border: none; color: var(--accent); font-weight: 600; padding: 0.25rem 0.4rem; border-radius: 6px; }
+
+  /* Two sections */
+  .sections { display: grid; gap: 1.25rem; }
+  @media (min-width: 760px) { .sections { grid-template-columns: 1.15fr 1fr; align-items: start; } }
+
+  .panel {
+    background: var(--surface); border: 1.5px solid var(--line);
+    border-radius: var(--radius); padding: 1rem;
+  }
+  .panel.shopping { border-color: var(--accent); border-width: 2px; }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem; }
+  .panel-head h2 { font-size: 1.25rem; margin: 0; font-weight: 700; }
+  .count { color: var(--muted); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .empty { color: var(--muted); margin: 0.5rem 0 0.25rem; }
+
+  /* Category groups */
+  .group h3 {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 0.98rem; font-weight: 700; color: var(--muted);
+    margin: 1rem 0 0.45rem; padding-bottom: 0.3rem;
+    border-bottom: 1.5px solid var(--line);
+  }
+  .group h3 span { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* Items */
+  li.row { display: flex; gap: 0.4rem; }
+  .item {
+    --c: #64748b;
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    text-align: left; padding: 0.8rem 0.9rem;
+    border: 1.5px solid color-mix(in srgb, var(--c) 55%, var(--surface));
+    border-left: 8px solid var(--c);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--c) 16%, var(--surface));
+    color: var(--ink);
+    transition: transform 0.12s ease;
+  }
+  .item:active { transform: scale(0.98); }
+  .item .name { overflow-wrap: anywhere; font-weight: 600; }
+  .item .qty {
+    flex: none; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.9rem;
+    padding: 0.1rem 0.55rem; border-radius: 999px;
+    background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--c) 60%, var(--surface));
+  }
+  .edit {
+    flex: none; width: 2.9rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--surface); color: var(--muted);
+    display: grid; place-items: center;
+  }
+  .edit svg { width: 1.1rem; height: 1.1rem; }
+
+  /* Dialogs */
+  dialog {
+    border: 1.5px solid var(--line); border-radius: var(--radius);
+    background: var(--surface); color: var(--ink);
+    padding: 1.25rem; width: min(26rem, calc(100vw - 2rem));
+  }
+  dialog::backdrop { background: rgba(10, 16, 22, 0.55); }
+  dialog h3 { margin: 0 0 0.5rem; font-size: 1.2rem; }
+  dialog .hint { margin-bottom: 1rem; }
+  .field { margin-bottom: 1rem; }
+  .field > label, .field > .label { display: block; font-weight: 600; margin-bottom: 0.4rem; font-size: 0.95rem; }
+  .field input[type="text"], .field select {
+    width: 100%; padding: 0.65rem 0.8rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--bg);
+  }
+  .stepper { display: flex; gap: 0.4rem; align-items: stretch; }
+  .stepper button { width: 3rem; font-size: 1.3rem; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); }
+  .stepper input {
+    width: 5rem; text-align: center; padding: 0.5rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--bg);
+  }
+  .stepper .link { align-self: center; margin-left: 0.25rem; width: auto; font-size: 1rem; border: none; background: none; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .swatch {
+    width: 2.4rem; height: 2.4rem; border-radius: 50%;
+    background: var(--c); border: 3px solid var(--surface);
+    box-shadow: 0 0 0 1.5px var(--line);
+  }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
+  .dialog-actions { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 1.25rem; }
+
+  /* Category manager */
+  .catrows { display: grid; gap: 0.4rem; margin-bottom: 0.9rem; max-height: 50vh; overflow-y: auto; padding: 2px; }
+  .catrow { display: flex; gap: 0.3rem; }
+  .catrow input {
+    flex: 1; min-width: 0; padding: 0.5rem 0.7rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--bg);
+  }
+  .catrow button {
+    flex: none; width: 2.4rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--surface);
+  }
+  .catadd { display: flex; gap: 0.4rem; }
+  .catadd input {
+    flex: 1; min-width: 0; padding: 0.55rem 0.7rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--bg);
+  }
+
+  @media (prefers-reduced-motion: reduce) { .item { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Very Expensive Premium Shopping List</h1>
+  <p class="hint">Tap an item to move it between lists. Tap the pencil to set a quantity, category or color.</p>
+
+  <form class="add" id="addForm" autocomplete="off">
+    <input type="text" id="newName" placeholder="New item, e.g. Oat milk" aria-label="New item name" maxlength="60">
+    <select id="newCat" aria-label="Category for new item"></select>
+    <button class="btn primary" type="submit" data-target="list">Add to list</button>
+    <button class="btn" type="submit" data-target="usual">Add to usual items</button>
+    <button class="link" type="button" id="manageCats">Manage categories</button>
+  </form>
+
+  <div class="sections">
+    <section class="panel shopping" aria-labelledby="listTitle">
+      <div class="panel-head">
+        <h2 id="listTitle">Shopping list</h2>
+        <span>
+          <span class="count" id="listCount"></span>
+          <button class="link" id="copyBtn" type="button">Copy list</button>
+        </span>
+      </div>
+      <div id="listEl"></div>
+      <p class="empty" id="listEmpty" hidden>Nothing to buy. Tap an item under Usual items to add it here.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="usualTitle">
+      <div class="panel-head">
+        <h2 id="usualTitle">Usual items</h2>
+        <span class="count" id="usualCount"></span>
+      </div>
+      <div id="usualEl"></div>
+      <p class="empty" id="usualEmpty" hidden>No usual items yet. Type a name above and choose Add to usual items.</p>
+    </section>
+  </div>
+</main>
+
+<dialog id="editor" aria-labelledby="editorTitle">
+  <h3 id="editorTitle">Edit item</h3>
+  <div class="field">
+    <label for="editName">Name</label>
+    <input type="text" id="editName" maxlength="60">
+  </div>
+  <div class="field">
+    <label for="editCat">Category</label>
+    <select id="editCat"></select>
+  </div>
+  <div class="field">
+    <span class="label" id="qtyLabel">Quantity (optional)</span>
+    <div class="stepper" role="group" aria-labelledby="qtyLabel">
+      <button type="button" id="qtyMinus" aria-label="Decrease quantity">&minus;</button>
+      <input type="number" id="editQty" min="1" max="99" inputmode="numeric" placeholder="None">
+      <button type="button" id="qtyPlus" aria-label="Increase quantity">+</button>
+      <button type="button" class="link" id="qtyClear">Clear</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="label" id="colorLabel">Color</span>
+    <div class="swatches" id="swatches" role="group" aria-labelledby="colorLabel"></div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="btn danger" id="deleteBtn">Delete item</button>
+    <button type="button" class="btn primary" id="doneBtn">Done</button>
+  </div>
+</dialog>
+
+<dialog id="catDialog" aria-labelledby="catTitle">
+  <h3 id="catTitle">Categories</h3>
+  <p class="hint">Rename, reorder or delete. Lists follow this order, so match it to your store's layout.</p>
+  <div class="catrows" id="catRows"></div>
+  <div class="catadd">
+    <input type="text" id="catNew" placeholder="New category" aria-label="New category name" maxlength="40">
+    <button type="button" class="btn" id="catAddBtn">Add</button>
+  </div>
+  <div class="dialog-actions" style="justify-content:flex-end">
+    <button type="button" class="btn primary" id="catDone">Done</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  var STORAGE_KEY = "family-shopping-list-v1";
+  var DEFAULT_CATS = ["Produce", "Dairy", "Deli", "Bakery", "Frozen", "Pantry", "Beverages", "Personal Hygiene", "Household", "Pet"];
+  var COLORS = [
+    { id: "slate",  hex: "#64748b", label: "Gray" },
+    { id: "red",    hex: "#d9453d", label: "Red" },
+    { id: "orange", hex: "#e8892b", label: "Orange" },
+    { id: "yellow", hex: "#d1a51a", label: "Yellow" },
+    { id: "green",  hex: "#3f9a55", label: "Green" },
+    { id: "teal",   hex: "#1f9a9a", label: "Teal" },
+    { id: "blue",   hex: "#2f74c0", label: "Blue" },
+    { id: "purple", hex: "#8554c7", label: "Purple" },
+    { id: "pink",   hex: "#cf4f93", label: "Pink" }
+  ];
+  function hexFor(id) {
+    for (var i = 0; i < COLORS.length; i++) if (COLORS[i].id === id) return COLORS[i].hex;
+    return COLORS[0].hex;
+  }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function defaultCats() { return DEFAULT_CATS.map(function (n) { return { id: uid(), name: n }; }); }
+
+  function seed() {
+    var cats = defaultCats();
+    function id(name) { return cats.filter(function (c) { return c.name === name; })[0].id; }
+    return {
+      categories: cats,
+      items: [
+        { id: uid(), name: "Milk",    qty: null, color: "blue",   onList: false, cat: id("Dairy") },
+        { id: uid(), name: "Eggs",    qty: null, color: "yellow", onList: false, cat: id("Dairy") },
+        { id: uid(), name: "Bread",   qty: null, color: "orange", onList: false, cat: id("Bakery") },
+        { id: uid(), name: "Bananas", qty: null, color: "green",  onList: false, cat: id("Produce") }
+      ]
+    };
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.items)) {
+          // Upgrade lists saved before categories existed
+          if (!Array.isArray(parsed.categories)) parsed.categories = defaultCats();
+          parsed.items.forEach(function (i) { if (i.cat === undefined) i.cat = null; });
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return seed();
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  var state = load();
+  var editingId = null;
+
+  function find(id) {
+    for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i];
+    return null;
+  }
+  function findCat(id) {
+    for (var i = 0; i < state.categories.length; i++) if (state.categories[i].id === id) return state.categories[i];
+    return null;
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $("listEl"), usualEl = $("usualEl");
+
+  // Group items by category, in category order; anything uncategorized goes last
+  function groupItems(items) {
+    var groups = [];
+    state.categories.forEach(function (c) {
+      var arr = items.filter(function (i) { return i.cat === c.id; });
+      if (arr.length) groups.push({ name: c.name, items: arr });
+    });
+    var rest = items.filter(function (i) { return !i.cat || !findCat(i.cat); });
+    if (rest.length) groups.push({ name: state.categories.length ? "Other" : null, items: rest });
+    return groups;
+  }
+
+  function buildRow(item) {
+    var li = document.createElement("li");
+    li.className = "row";
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "item";
+    btn.dataset.act = "toggle";
+    btn.dataset.id = item.id;
+    btn.style.setProperty("--c", hexFor(item.color));
+    btn.setAttribute("aria-label", (item.onList ? "Move to usual items: " : "Add to shopping list: ") + item.name);
+
+    var name = document.createElement("span");
+    name.className = "name";
+    name.textContent = item.name;
+    btn.appendChild(name);
+
+    if (item.qty) {
+      var q = document.createElement("span");
+      q.className = "qty";
+      q.textContent = "\u00d7" + item.qty;
+      btn.appendChild(q);
+    }
+
+    var edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "edit";
+    edit.dataset.act = "edit";
+    edit.dataset.id = item.id;
+    edit.setAttribute("aria-label", "Edit " + item.name);
+    edit.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
+    li.appendChild(btn);
+    li.appendChild(edit);
+    return li;
+  }
+
+  function renderInto(container, items) {
+    container.textContent = "";
+    groupItems(items).forEach(function (g) {
+      var wrap = document.createElement("div");
+      wrap.className = "group";
+      if (g.name) {
+        var h = document.createElement("h3");
+        h.appendChild(document.createTextNode(g.name));
+        var n = document.createElement("span");
+        n.textContent = g.items.length;
+        h.appendChild(n);
+        wrap.appendChild(h);
+      }
+      var ul = document.createElement("ul");
+      g.items.forEach(function (i) { ul.appendChild(buildRow(i)); });
+      wrap.appendChild(ul);
+      container.appendChild(wrap);
+    });
+  }
+
+  function fillSelect(sel, selectedId) {
+    sel.textContent = "";
+    var none = document.createElement("option");
+    none.value = "";
+    none.textContent = "No category";
+    sel.appendChild(none);
+    state.categories.forEach(function (c) {
+      var o = document.createElement("option");
+      o.value = c.id;
+      o.textContent = c.name;
+      sel.appendChild(o);
+    });
+    sel.value = selectedId && findCat(selectedId) ? selectedId : "";
+  }
+
+  function render() {
+    var onList = state.items.filter(function (i) { return i.onList; });
+    var usual = state.items.filter(function (i) { return !i.onList; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+    renderInto(listEl, onList);
+    renderInto(usualEl, usual);
+    fillSelect($("newCat"), $("newCat").value);
+    if (editingId && find(editingId)) fillSelect($("editCat"), find(editingId).cat);
+
+    $("listEmpty").hidden = onList.length > 0;
+    $("usualEmpty").hidden = usual.length > 0;
+    $("listCount").textContent = onList.length ? onList.length + (onList.length === 1 ? " item" : " items") : "";
+    $("usualCount").textContent = usual.length ? usual.length + (usual.length === 1 ? " item" : " items") : "";
+    $("copyBtn").hidden = onList.length === 0;
+  }
+
+  function commit() { save(); render(); }
+
+  // Move items between lists / open editor
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-act]");
+    if (!t) return;
+    var item = find(t.dataset.id);
+    if (!item) return;
+    if (t.dataset.act === "toggle") {
+      item.onList = !item.onList;
+      if (!item.onList) item.qty = null; // quantity belongs to one trip
+      commit();
+    } else if (t.dataset.act === "edit") {
+      openEditor(item);
+    }
+  });
+
+  // Add new items
+  var addForm = $("addForm");
+  var lastTarget = "list";
+  addForm.querySelectorAll("button[type=submit]").forEach(function (b) {
+    b.addEventListener("click", function () { lastTarget = b.dataset.target; });
+  });
+  addForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var input = $("newName");
+    var name = input.value.trim();
+    if (!name) { input.focus(); return; }
+    var dupe = state.items.filter(function (i) { return i.name.toLowerCase() === name.toLowerCase(); })[0];
+    if (dupe) {
+      if (lastTarget === "list") dupe.onList = true;
+    } else {
+      state.items.push({ id: uid(), name: name, qty: null, color: "slate", onList: lastTarget === "list", cat: $("newCat").value || null });
+    }
+    input.value = "";
+    lastTarget = "list";
+    commit();
+    input.focus();
+  });
+  // Pressing Enter in the field adds to the shopping list
+  $("newName").addEventListener("keydown", function (e) { if (e.key === "Enter") lastTarget = "list"; });
+
+  // Item editor
+  var dlg = $("editor"), editName = $("editName"), editQty = $("editQty"), swatches = $("swatches");
+
+  COLORS.forEach(function (c) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch";
+    b.dataset.color = c.id;
+    b.style.setProperty("--c", c.hex);
+    b.setAttribute("aria-label", c.label);
+    b.setAttribute("aria-pressed", "false");
+    swatches.appendChild(b);
+  });
+
+  function paintSwatches(colorId) {
+    swatches.querySelectorAll(".swatch").forEach(function (s) {
+      s.setAttribute("aria-pressed", s.dataset.color === colorId ? "true" : "false");
+    });
+  }
+
+  function openEditor(item) {
+    editingId = item.id;
+    editName.value = item.name;
+    fillSelect($("editCat"), item.cat);
+    editQty.value = item.qty || "";
+    paintSwatches(item.color);
+    dlg.showModal();
+  }
+  function closeEditor() {
+    if (dlg.open) dlg.close();
+    editingId = null;
+  }
+  function currentQty() {
+    var n = parseInt(editQty.value, 10);
+    return isFinite(n) && n > 0 ? Math.min(n, 99) : null;
+  }
+  function applyQty(n) {
+    var item = find(editingId);
+    if (!item) return;
+    item.qty = n;
+    editQty.value = n || "";
+    commit();
+  }
+
+  swatches.addEventListener("click", function (e) {
+    var s = e.target.closest(".swatch");
+    var item = find(editingId);
+    if (!s || !item) return;
+    item.color = s.dataset.color;
+    paintSwatches(item.color);
+    commit();
+  });
+  editName.addEventListener("input", function () {
+    var item = find(editingId);
+    var v = editName.value.trim();
+    if (item && v) { item.name = v; commit(); }
+  });
+  $("editCat").addEventListener("change", function () {
+    var item = find(editingId);
+    if (!item) return;
+    item.cat = $("editCat").value || null;
+    commit();
+  });
+  editQty.addEventListener("input", function () { applyQty(currentQty()); });
+  $("qtyPlus").addEventListener("click", function () { applyQty(Math.min((currentQty() || 0) + 1, 99)); });
+  $("qtyMinus").addEventListener("click", function () {
+    var n = currentQty();
+    applyQty(n && n > 1 ? n - 1 : null);
+  });
+  $("qtyClear").addEventListener("click", function () { applyQty(null); });
+  $("doneBtn").addEventListener("click", closeEditor);
+  $("deleteBtn").addEventListener("click", function () {
+    var item = find(editingId);
+    if (!item) return;
+    if (window.confirm("Delete \u201c" + item.name + "\u201d?")) {
+      state.items = state.items.filter(function (i) { return i.id !== item.id; });
+      commit();
+      closeEditor();
+    }
+  });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) closeEditor(); });
+  dlg.addEventListener("close", function () { editingId = null; });
+
+  // Category manager
+  var catDlg = $("catDialog"), catRows = $("catRows");
+
+  function renderCatRows() {
+    catRows.textContent = "";
+    state.categories.forEach(function (c, idx) {
+      var row = document.createElement("div");
+      row.className = "catrow";
+
+      var input = document.createElement("input");
+      input.type = "text";
+      input.value = c.name;
+      input.maxLength = 40;
+      input.dataset.id = c.id;
+      input.setAttribute("aria-label", "Category name");
+
+      function mk(label, act, text, disabled) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.dataset.catAct = act;
+        b.dataset.id = c.id;
+        b.textContent = text;
+        b.setAttribute("aria-label", label + " " + c.name);
+        b.disabled = !!disabled;
+        return b;
+      }
+      row.appendChild(input);
+      row.appendChild(mk("Move up", "up", "\u2191", idx === 0));
+      row.appendChild(mk("Move down", "down", "\u2193", idx === state.categories.length - 1));
+      row.appendChild(mk("Delete", "del", "\u2715", false));
+      catRows.appendChild(row);
+    });
+  }
+
+  $("manageCats").addEventListener("click", function () { renderCatRows(); catDlg.showModal(); });
+  $("catDone").addEventListener("click", function () { catDlg.close(); });
+  catDlg.addEventListener("click", function (e) { if (e.target === catDlg) catDlg.close(); });
+
+  catRows.addEventListener("input", function (e) {
+    var c = findCat(e.target.dataset.id);
+    var v = e.target.value.trim();
+    if (c && v) { c.name = v; commit(); }
+  });
+  catRows.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cat-act]");
+    if (!b) return;
+    var idx = -1;
+    state.categories.forEach(function (c, i) { if (c.id === b.dataset.id) idx = i; });
+    if (idx < 0) return;
+    var act = b.dataset.catAct;
+    if (act === "up" && idx > 0) {
+      var t = state.categories[idx - 1]; state.categories[idx - 1] = state.categories[idx]; state.categories[idx] = t;
+    } else if (act === "down" && idx < state.categories.length - 1) {
+      var t2 = state.categories[idx + 1]; state.categories[idx + 1] = state.categories[idx]; state.categories[idx] = t2;
+    } else if (act === "del") {
+      var cat = state.categories[idx];
+      if (!window.confirm("Delete \u201c" + cat.name + "\u201d? Its items move to Other.")) return;
+      state.items.forEach(function (i) { if (i.cat === cat.id) i.cat = null; });
+      state.categories.splice(idx, 1);
+    }
+    commit();
+    renderCatRows();
+  });
+
+  function addCategory() {
+    var input = $("catNew");
+    var name = input.value.trim();
+    if (!name) { input.focus(); return; }
+    var exists = state.categories.some(function (c) { return c.name.toLowerCase() === name.toLowerCase(); });
+    if (!exists) state.categories.push({ id: uid(), name: name });
+    input.value = "";
+    commit();
+    renderCatRows();
+    input.focus();
+  }
+  $("catAddBtn").addEventListener("click", addCategory);
+  $("catNew").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addCategory(); } });
+
+  // Copy shopping list as text, grouped by category
+  $("copyBtn").addEventListener("click", function () {
+    var onList = state.items.filter(function (i) { return i.onList; });
+    var text = groupItems(onList).map(function (g) {
+      var lines = g.items.map(function (i) { return "\u2022 " + i.name + (i.qty ? " \u00d7" + i.qty : ""); });
+      return (g.name ? g.name + "\n" : "") + lines.join("\n");
+    }).join("\n\n");
+    var btn = $("copyBtn");
+    function done(ok) {
+      btn.textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(function () { btn.textContent = "Copy list"; }, 1500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else { done(false); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
