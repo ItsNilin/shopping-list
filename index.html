@@ -89,16 +89,37 @@
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .empty { color: var(--muted); margin: 0.5rem 0 0.25rem; }
 
-  /* Category groups */
   .group h3 {
     display: flex; justify-content: space-between; align-items: baseline;
     font-size: 0.98rem; font-weight: 700; color: var(--muted);
     margin: 1rem 0 0.45rem; padding-bottom: 0.3rem;
     border-bottom: 1.5px solid var(--line);
   }
-  .group h3 span { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .group h3 .gname { display: flex; align-items: center; gap: 0.5rem; }
+  .group h3 .gcount { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .dot { width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--c, #64748b); flex: none; display: inline-block; }
 
-  /* Items */
+  details.fold {
+    --c: #64748b;
+    margin-top: 0.55rem;
+    border: 1.5px solid color-mix(in srgb, var(--c) 45%, var(--surface));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--c) 7%, var(--surface));
+  }
+  details.fold > summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.75rem 0.85rem; font-weight: 700; border-radius: 12px; min-height: 3rem;
+  }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary .gcount { margin-left: auto; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+  details.fold > summary::after {
+    content: ""; width: 0.55rem; height: 0.55rem; flex: none; margin: 0 0.2rem 0.2rem 0.3rem;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg); transition: transform 0.15s ease;
+  }
+  details.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -0.1rem; }
+  details.fold > ul { padding: 0.1rem 0.6rem 0.7rem; }
+
   li.row { display: flex; gap: 0.4rem; }
   .item {
     --c: #64748b;
@@ -125,7 +146,6 @@
   }
   .edit svg { width: 1.1rem; height: 1.1rem; }
 
-  /* Dialogs */
   dialog {
     border: 1.5px solid var(--line); border-radius: var(--radius);
     background: var(--surface); color: var(--ink);
@@ -156,16 +176,22 @@
   .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
   .dialog-actions { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 1.25rem; }
 
-  /* Category manager */
   .catrows { display: grid; gap: 0.4rem; margin-bottom: 0.9rem; max-height: 50vh; overflow-y: auto; padding: 2px; }
-  .catrow { display: flex; gap: 0.3rem; }
+    .catrow { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); }
   .catrow input {
-    flex: 1; min-width: 0; padding: 0.5rem 0.7rem; border-radius: 10px;
+    flex: 1 1 100%; min-width: 0; padding: 0.5rem 0.7rem; border-radius: 10px;
     border: 1.5px solid var(--line); background: var(--bg);
   }
+  .catrow .colorpick { flex: 1 1 8rem; display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+  .catrow select { flex: 1; min-width: 0; padding: 0.45rem 0.5rem; }
   .catrow button {
-    flex: none; width: 2.4rem; border-radius: 10px;
+    flex: none; width: 2.4rem; height: 2.4rem; border-radius: 10px;
     border: 1.5px solid var(--line); background: var(--surface);
+  }
+  .catrow button:disabled { opacity: 0.35; cursor: default; }
+  .swatch.auto {
+    width: auto; padding: 0 0.8rem; border-radius: 999px;
+    background: var(--bg); font-size: 0.85rem; font-weight: 600;
   }
   .catadd { display: flex; gap: 0.4rem; }
   .catadd input {
@@ -173,7 +199,7 @@
     border: 1.5px solid var(--line); background: var(--bg);
   }
 
-  @media (prefers-reduced-motion: reduce) { .item { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .item, details.fold > summary::after { transition: none; } }
 </style>
 </head>
 <body>
@@ -205,7 +231,10 @@
     <section class="panel" aria-labelledby="usualTitle">
       <div class="panel-head">
         <h2 id="usualTitle">Usual items</h2>
-        <span class="count" id="usualCount"></span>
+        <span>
+          <span class="count" id="usualCount"></span>
+          <button class="link" id="foldAll" type="button" hidden>Open all</button>
+        </span>
       </div>
       <div id="usualEl"></div>
       <p class="empty" id="usualEmpty" hidden>No usual items yet. Type a name above and choose Add to usual items.</p>
@@ -233,7 +262,7 @@
     </div>
   </div>
   <div class="field">
-    <span class="label" id="colorLabel">Color</span>
+    <span class="label" id="colorLabel">Color (Auto matches the category)</span>
     <div class="swatches" id="swatches" role="group" aria-labelledby="colorLabel"></div>
   </div>
   <div class="dialog-actions">
@@ -258,17 +287,21 @@
 <script>
 (function () {
   var STORAGE_KEY = "family-shopping-list-v1";
-  var DEFAULT_CATS = ["Produce", "Dairy", "Deli", "Bakery", "Frozen", "Pantry", "Beverages", "Personal Hygiene", "Household", "Pet"];
+  var DEFAULT_CATS = [["Produce", "green"], ["Dairy", "lightblue"], ["Deli", "orange"], ["Bakery", "lightbrown"], ["Frozen", "teal"], ["Pantry", "yellow"], ["Beverages", "purple"], ["Personal Hygiene", "pink"], ["Household", "navy"], ["Pet", "red"]];
   var COLORS = [
-    { id: "slate",  hex: "#64748b", label: "Gray" },
-    { id: "red",    hex: "#d9453d", label: "Red" },
-    { id: "orange", hex: "#e8892b", label: "Orange" },
-    { id: "yellow", hex: "#d1a51a", label: "Yellow" },
-    { id: "green",  hex: "#3f9a55", label: "Green" },
-    { id: "teal",   hex: "#1f9a9a", label: "Teal" },
-    { id: "blue",   hex: "#2f74c0", label: "Blue" },
-    { id: "purple", hex: "#8554c7", label: "Purple" },
-    { id: "pink",   hex: "#cf4f93", label: "Pink" }
+    { id: "slate",      hex: "#64748b", label: "Gray" },
+    { id: "red",        hex: "#d9453d", label: "Red" },
+    { id: "orange",     hex: "#e8892b", label: "Orange" },
+    { id: "yellow",     hex: "#d1a51a", label: "Yellow" },
+    { id: "lime",       hex: "#8bb82e", label: "Lime" },
+    { id: "green",      hex: "#3f9a55", label: "Green" },
+    { id: "teal",       hex: "#1f9a9a", label: "Teal" },
+    { id: "lightblue",  hex: "#6bb6e8", label: "Light blue" },
+    { id: "blue",       hex: "#2f74c0", label: "Blue" },
+    { id: "navy",       hex: "#2d4a7a", label: "Navy" },
+    { id: "purple",     hex: "#8554c7", label: "Purple" },
+    { id: "pink",       hex: "#cf4f93", label: "Pink" },
+    { id: "lightbrown", hex: "#b88a5e", label: "Light brown" }
   ];
   function hexFor(id) {
     for (var i = 0; i < COLORS.length; i++) if (COLORS[i].id === id) return COLORS[i].hex;
@@ -276,18 +309,27 @@
   }
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  function defaultCats() { return DEFAULT_CATS.map(function (n) { return { id: uid(), name: n }; }); }
+  function defaultCats() { return DEFAULT_CATS.map(function (p) { return { id: uid(), name: p[0], color: p[1] }; }); }
+  var CYCLE = ["green", "lightblue", "orange", "lightbrown", "teal", "yellow", "purple", "pink", "navy", "red"];
+  function catColorFor(name, index) {
+    var n = String(name).toLowerCase();
+    for (var i = 0; i < DEFAULT_CATS.length; i++) if (DEFAULT_CATS[i][0].toLowerCase() === n) return DEFAULT_CATS[i][1];
+    if (n === "meat & seafood") return "red";
+    if (n === "drinks") return "purple";
+    return CYCLE[index % CYCLE.length];
+  }
 
   function seed() {
     var cats = defaultCats();
     function id(name) { return cats.filter(function (c) { return c.name === name; })[0].id; }
     return {
       categories: cats,
+      open: [],
       items: [
-        { id: uid(), name: "Milk",    qty: null, color: "blue",   onList: false, cat: id("Dairy") },
-        { id: uid(), name: "Eggs",    qty: null, color: "yellow", onList: false, cat: id("Dairy") },
-        { id: uid(), name: "Bread",   qty: null, color: "orange", onList: false, cat: id("Bakery") },
-        { id: uid(), name: "Bananas", qty: null, color: "green",  onList: false, cat: id("Produce") }
+        { id: uid(), name: "Milk",    qty: null, color: null,   onList: false, cat: id("Dairy") },
+        { id: uid(), name: "Eggs",    qty: null, color: null, onList: false, cat: id("Dairy") },
+        { id: uid(), name: "Bread",   qty: null, color: null, onList: false, cat: id("Bakery") },
+        { id: uid(), name: "Bananas", qty: null, color: null,  onList: false, cat: id("Produce") }
       ]
     };
   }
@@ -299,7 +341,12 @@
         if (parsed && Array.isArray(parsed.items)) {
           // Upgrade lists saved before categories existed
           if (!Array.isArray(parsed.categories)) parsed.categories = defaultCats();
-          parsed.items.forEach(function (i) { if (i.cat === undefined) i.cat = null; });
+          parsed.categories.forEach(function (c, idx) { if (!c.color) c.color = catColorFor(c.name, idx); });
+          parsed.items.forEach(function (i) {
+            if (i.cat === undefined) i.cat = null;
+            if (i.color === "slate" || i.color === undefined) i.color = null; // null = match the category
+          });
+          if (!Array.isArray(parsed.open)) parsed.open = [];
           return parsed;
         }
       }
@@ -317,6 +364,10 @@
     for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i];
     return null;
   }
+  function colorOf(item) {
+    var c = item.cat ? findCat(item.cat) : null;
+    return item.color || (c && c.color) || "slate";
+  }
   function findCat(id) {
     for (var i = 0; i < state.categories.length; i++) if (state.categories[i].id === id) return state.categories[i];
     return null;
@@ -330,10 +381,10 @@
     var groups = [];
     state.categories.forEach(function (c) {
       var arr = items.filter(function (i) { return i.cat === c.id; });
-      if (arr.length) groups.push({ name: c.name, items: arr });
+      if (arr.length) groups.push({ name: c.name, items: arr, key: c.id, color: c.color });
     });
     var rest = items.filter(function (i) { return !i.cat || !findCat(i.cat); });
-    if (rest.length) groups.push({ name: state.categories.length ? "Other" : null, items: rest });
+    if (rest.length) groups.push({ name: state.categories.length ? "Other" : null, items: rest, key: "other", color: "slate" });
     return groups;
   }
 
@@ -346,7 +397,7 @@
     btn.className = "item";
     btn.dataset.act = "toggle";
     btn.dataset.id = item.id;
-    btn.style.setProperty("--c", hexFor(item.color));
+    btn.style.setProperty("--c", hexFor(colorOf(item)));
     btn.setAttribute("aria-label", (item.onList ? "Move to usual items: " : "Add to shopping list: ") + item.name);
 
     var name = document.createElement("span");
@@ -374,25 +425,84 @@
     return li;
   }
 
-  function renderInto(container, items) {
+  function dotEl(colorId) {
+    var d = document.createElement("span");
+    d.className = "dot";
+    d.style.setProperty("--c", hexFor(colorId));
+    return d;
+  }
+  function textSpan(cls, text) {
+    var sp = document.createElement("span");
+    sp.className = cls;
+    sp.textContent = text;
+    return sp;
+  }
+
+  function renderInto(container, items, fold) {
     container.textContent = "";
     groupItems(items).forEach(function (g) {
-      var wrap = document.createElement("div");
-      wrap.className = "group";
-      if (g.name) {
-        var h = document.createElement("h3");
-        h.appendChild(document.createTextNode(g.name));
-        var n = document.createElement("span");
-        n.textContent = g.items.length;
-        h.appendChild(n);
-        wrap.appendChild(h);
-      }
+      var wrap;
       var ul = document.createElement("ul");
       g.items.forEach(function (i) { ul.appendChild(buildRow(i)); });
+
+      if (fold) {
+        wrap = document.createElement("details");
+        wrap.className = "group fold";
+        wrap.dataset.key = g.key;
+        wrap.style.setProperty("--c", hexFor(g.color));
+        if (state.open.indexOf(g.key) !== -1) wrap.open = true;
+        var sum = document.createElement("summary");
+        sum.appendChild(dotEl(g.color));
+        sum.appendChild(textSpan("gname", g.name || "All items"));
+        sum.appendChild(textSpan("gcount", g.items.length));
+        wrap.appendChild(sum);
+      } else {
+        wrap = document.createElement("div");
+        wrap.className = "group";
+        if (g.name) {
+          var h = document.createElement("h3");
+          var left = document.createElement("span");
+          left.className = "gname";
+          left.appendChild(dotEl(g.color));
+          left.appendChild(document.createTextNode(g.name));
+          h.appendChild(left);
+          h.appendChild(textSpan("gcount", g.items.length));
+          wrap.appendChild(h);
+        }
+      }
       wrap.appendChild(ul);
       container.appendChild(wrap);
     });
   }
+
+  function updateFoldAll() {
+    var all = usualEl.querySelectorAll("details.fold");
+    var btn = $("foldAll");
+    btn.hidden = all.length === 0;
+    var allOpen = all.length > 0 && Array.prototype.every.call(all, function (d) { return d.open; });
+    btn.textContent = allOpen ? "Close all" : "Open all";
+  }
+  $("foldAll").addEventListener("click", function () {
+    var all = usualEl.querySelectorAll("details.fold");
+    var allOpen = Array.prototype.every.call(all, function (d) { return d.open; });
+    if (allOpen) {
+      state.open = [];
+    } else {
+      all.forEach(function (d) { if (state.open.indexOf(d.dataset.key) === -1) state.open.push(d.dataset.key); });
+    }
+    save();
+    render();
+  });
+
+  usualEl.addEventListener("toggle", function (e) {
+    var d = e.target;
+    if (!d || !d.dataset || !d.dataset.key) return;
+    var k = d.dataset.key, i = state.open.indexOf(k);
+    if (d.open && i === -1) state.open.push(k);
+    else if (!d.open && i !== -1) state.open.splice(i, 1);
+    save();
+    updateFoldAll();
+  }, true);
 
   function fillSelect(sel, selectedId) {
     sel.textContent = "";
@@ -414,8 +524,8 @@
     var usual = state.items.filter(function (i) { return !i.onList; })
       .sort(function (a, b) { return a.name.localeCompare(b.name); });
 
-    renderInto(listEl, onList);
-    renderInto(usualEl, usual);
+    renderInto(listEl, onList, false);
+    renderInto(usualEl, usual, true);
     fillSelect($("newCat"), $("newCat").value);
     if (editingId && find(editingId)) fillSelect($("editCat"), find(editingId).cat);
 
@@ -424,11 +534,12 @@
     $("listCount").textContent = onList.length ? onList.length + (onList.length === 1 ? " item" : " items") : "";
     $("usualCount").textContent = usual.length ? usual.length + (usual.length === 1 ? " item" : " items") : "";
     $("copyBtn").hidden = onList.length === 0;
+    updateFoldAll();
   }
 
   function commit() { save(); render(); }
 
-  // Move items between lists / open editor
+
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-act]");
     if (!t) return;
@@ -436,14 +547,14 @@
     if (!item) return;
     if (t.dataset.act === "toggle") {
       item.onList = !item.onList;
-      if (!item.onList) item.qty = null; // quantity belongs to one trip
+      if (!item.onList) item.qty = null;
       commit();
     } else if (t.dataset.act === "edit") {
       openEditor(item);
     }
   });
 
-  // Add new items
+
   var addForm = $("addForm");
   var lastTarget = "list";
   addForm.querySelectorAll("button[type=submit]").forEach(function (b) {
@@ -458,18 +569,27 @@
     if (dupe) {
       if (lastTarget === "list") dupe.onList = true;
     } else {
-      state.items.push({ id: uid(), name: name, qty: null, color: "slate", onList: lastTarget === "list", cat: $("newCat").value || null });
+      state.items.push({ id: uid(), name: name, qty: null, color: null, onList: lastTarget === "list", cat: $("newCat").value || null });
     }
     input.value = "";
     lastTarget = "list";
     commit();
     input.focus();
   });
-  // Pressing Enter in the field adds to the shopping list
+
   $("newName").addEventListener("keydown", function (e) { if (e.key === "Enter") lastTarget = "list"; });
 
-  // Item editor
+
   var dlg = $("editor"), editName = $("editName"), editQty = $("editQty"), swatches = $("swatches");
+
+  var autoBtn = document.createElement("button");
+  autoBtn.type = "button";
+  autoBtn.className = "swatch auto";
+  autoBtn.dataset.color = "";
+  autoBtn.textContent = "Auto";
+  autoBtn.setAttribute("aria-label", "Match category color");
+  autoBtn.setAttribute("aria-pressed", "false");
+  swatches.appendChild(autoBtn);
 
   COLORS.forEach(function (c) {
     var b = document.createElement("button");
@@ -484,7 +604,7 @@
 
   function paintSwatches(colorId) {
     swatches.querySelectorAll(".swatch").forEach(function (s) {
-      s.setAttribute("aria-pressed", s.dataset.color === colorId ? "true" : "false");
+      s.setAttribute("aria-pressed", s.dataset.color === (colorId || "") ? "true" : "false");
     });
   }
 
@@ -516,7 +636,7 @@
     var s = e.target.closest(".swatch");
     var item = find(editingId);
     if (!s || !item) return;
-    item.color = s.dataset.color;
+    item.color = s.dataset.color || null;
     paintSwatches(item.color);
     commit();
   });
@@ -551,7 +671,7 @@
   dlg.addEventListener("click", function (e) { if (e.target === dlg) closeEditor(); });
   dlg.addEventListener("close", function () { editingId = null; });
 
-  // Category manager
+
   var catDlg = $("catDialog"), catRows = $("catRows");
 
   function renderCatRows() {
@@ -567,6 +687,21 @@
       input.dataset.id = c.id;
       input.setAttribute("aria-label", "Category name");
 
+      var pick = document.createElement("div");
+      pick.className = "colorpick";
+      pick.appendChild(dotEl(c.color));
+      var sel = document.createElement("select");
+      sel.dataset.id = c.id;
+      sel.setAttribute("aria-label", "Color for " + c.name);
+      COLORS.forEach(function (col) {
+        var o = document.createElement("option");
+        o.value = col.id;
+        o.textContent = col.label;
+        sel.appendChild(o);
+      });
+      sel.value = c.color;
+      pick.appendChild(sel);
+
       function mk(label, act, text, disabled) {
         var b = document.createElement("button");
         b.type = "button";
@@ -578,6 +713,7 @@
         return b;
       }
       row.appendChild(input);
+      row.appendChild(pick);
       row.appendChild(mk("Move up", "up", "\u2191", idx === 0));
       row.appendChild(mk("Move down", "down", "\u2193", idx === state.categories.length - 1));
       row.appendChild(mk("Delete", "del", "\u2715", false));
@@ -590,9 +726,19 @@
   catDlg.addEventListener("click", function (e) { if (e.target === catDlg) catDlg.close(); });
 
   catRows.addEventListener("input", function (e) {
+    if (e.target.tagName !== "INPUT") return;
     var c = findCat(e.target.dataset.id);
     var v = e.target.value.trim();
     if (c && v) { c.name = v; commit(); }
+  });
+  catRows.addEventListener("change", function (e) {
+    if (e.target.tagName !== "SELECT") return;
+    var c = findCat(e.target.dataset.id);
+    if (!c) return;
+    c.color = e.target.value;
+    var dot = e.target.parentNode.querySelector(".dot");
+    if (dot) dot.style.setProperty("--c", hexFor(c.color));
+    commit();
   });
   catRows.addEventListener("click", function (e) {
     var b = e.target.closest("[data-cat-act]");
@@ -620,7 +766,7 @@
     var name = input.value.trim();
     if (!name) { input.focus(); return; }
     var exists = state.categories.some(function (c) { return c.name.toLowerCase() === name.toLowerCase(); });
-    if (!exists) state.categories.push({ id: uid(), name: name });
+    if (!exists) state.categories.push({ id: uid(), name: name, color: catColorFor(name, state.categories.length) });
     input.value = "";
     commit();
     renderCatRows();
