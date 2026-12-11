@@ -1048,20 +1048,67 @@
   });
 
   // ---------- Send a list as a link ----------
-  function encodePayload(obj) {
-    var bytes = new TextEncoder().encode(JSON.stringify(obj));
+  function bytesToB64u(bytes) {
     var bin = "";
     for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
-  function decodePayload(str) {
+  function b64uToBytes(str) {
     var b64 = str.replace(/-/g, "+").replace(/_/g, "/");
     while (b64.length % 4) b64 += "=";
     var bin = atob(b64);
     var bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return bytes;
   }
+  function noop() {}
+  // Run bytes through a CompressionStream / DecompressionStream
+  function pipeBytes(stream, bytes) {
+    var w = stream.writable.getWriter();
+    w.write(bytes).catch(noop);
+    w.close().catch(noop);
+    return new Response(stream.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  function defaultColorForName(name) {
+    var n = String(name).toLowerCase();
+    for (var i = 0; i < DEFAULT_CATS.length; i++) if (DEFAULT_CATS[i][0].toLowerCase() === n) return DEFAULT_CATS[i][1];
+    if (n === "meat & seafood") return "red";
+    if (n === "drinks") return "purple";
+    return null;
+  }
+
+  // Compact payload: each category is listed once, items point to it by number
+  function makePayload(onList) {
+    var cats = [], idx = {};
+    onList.forEach(function (i) {
+      var c = i.cat ? findCat(i.cat) : null;
+      if (c && idx[c.id] === undefined) {
+        idx[c.id] = cats.length;
+        cats.push(defaultColorForName(c.name) === c.color ? c.name : [c.name, c.color]);
+      }
+    });
+    return { v: 2, c: cats, i: onList.map(function (i) {
+      var c = i.cat ? findCat(i.cat) : null;
+      return [i.name, i.qty || 0, c ? idx[c.id] : -1];
+    }) };
+  }
+
+  // Shorter link: compressed when the browser supports it, plain otherwise
+  function buildLink(payload) {
+    var base = location.href.split("#")[0];
+    var bytes = new TextEncoder().encode(JSON.stringify(payload));
+    var plain = base + "#s=" + bytesToB64u(bytes);
+    try {
+      if (typeof CompressionStream !== "function" || typeof Response !== "function") return Promise.resolve(plain);
+      return pipeBytes(new CompressionStream("deflate-raw"), bytes).then(function (z) {
+        var packed = base + "#z=" + bytesToB64u(z);
+        return packed.length < plain.length ? packed : plain;
+      }, function () { return plain; });
+    } catch (e) {
+      return Promise.resolve(plain);
+    }
+  }
+
   function listText() {
     var onList = state.items.filter(function (i) { return i.onList; });
     return groupItems(onList).map(function (g) {
@@ -1073,24 +1120,31 @@
   $("sendBtn").addEventListener("click", function () {
     var onList = state.items.filter(function (i) { return i.onList; });
     if (!onList.length) return;
-    var payload = { v: 1, i: onList.map(function (i) {
-      var c = i.cat ? findCat(i.cat) : null;
-      return [i.name, i.qty || 0, c ? c.name : "", c ? c.color : ""];
-    }) };
-    var url;
-    try { url = location.href.split("#")[0] + "#send=" + encodePayload(payload); }
-    catch (e) { showToast("Couldn't make a link on this device"); return; }
     var local = location.protocol === "file:";
     var text = "Shopping list (" + onList.length + (onList.length === 1 ? " item" : " items") + ")\n" + listText();
-    if (navigator.share && !local) {
-      navigator.share({ title: "Shopping list", text: text, url: url }).catch(function () {});
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(function () {
-        showToast(local ? "Link copied. It only opens on this computer, since this page is a local file." : "Link copied. Paste it into a message.");
-      }, function () { showToast("Couldn't copy the link"); });
-    } else {
-      showToast("Sharing isn't supported in this browser");
+
+    function copyLink(url) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          showToast(local ? "Link copied. It only opens on this computer, since this page is a local file." : "Link copied. Paste it into a message.");
+        }, function () { showToast("Couldn't copy the link"); });
+      } else {
+        showToast("Sharing isn't supported in this browser");
+      }
     }
+
+    var made;
+    try { made = buildLink(makePayload(onList)); }
+    catch (e) { showToast("Couldn't make a link on this device"); return; }
+    made.then(function (url) {
+      if (navigator.share && !local) {
+        navigator.share({ title: "Shopping list", text: text, url: url }).catch(function (err) {
+          if (!err || err.name !== "AbortError") copyLink(url);
+        });
+      } else {
+        copyLink(url);
+      }
+    });
   });
 
   // ---------- Open a list someone sent ----------
@@ -1101,25 +1155,50 @@
     catch (e) { location.hash = ""; }
   }
 
-  function readIncoming() {
-    if (location.hash.indexOf("#send=") !== 0) return;
-    var data = null;
-    try { data = decodePayload(location.hash.slice(6)); } catch (e) {}
-    clearHash();
+  function decodeIncoming(mode, body) {
+    return Promise.resolve().then(function () {
+      var bytes = b64uToBytes(body);
+      if (mode === "z") {
+        if (typeof DecompressionStream !== "function" || typeof Response !== "function") throw new Error("nodecompress");
+        return pipeBytes(new DecompressionStream("deflate-raw"), bytes);
+      }
+      return bytes;
+    }).then(function (bytes) { return JSON.parse(new TextDecoder().decode(bytes)); });
+  }
+
+  // Accepts the current compact format (v2) and links made by the first version (v1)
+  function parseItems(data) {
     var items = [];
-    if (data && data.v === 1 && Array.isArray(data.i)) {
-      data.i.slice(0, 200).forEach(function (r) {
-        if (!Array.isArray(r) || typeof r[0] !== "string") return;
-        var name = r[0].trim().slice(0, 60);
-        if (!name) return;
-        var q = parseInt(r[1], 10);
-        q = isFinite(q) && q > 0 ? Math.min(q, 99) : null;
-        var cat = typeof r[2] === "string" ? r[2].trim().slice(0, 40) : "";
-        var color = typeof r[3] === "string" && COLORS.some(function (c) { return c.id === r[3]; }) ? r[3] : "";
-        items.push({ name: name, qty: q, cat: cat, color: color });
+    if (!data || !Array.isArray(data.i)) return items;
+    function okColor(c) { return typeof c === "string" && COLORS.some(function (x) { return x.id === c; }) ? c : ""; }
+    var cats = [];
+    if (data.v === 2 && Array.isArray(data.c)) {
+      data.c.slice(0, 50).forEach(function (c) {
+        if (typeof c === "string") cats.push({ name: c.trim().slice(0, 40), color: "" });
+        else if (Array.isArray(c) && typeof c[0] === "string") cats.push({ name: c[0].trim().slice(0, 40), color: okColor(c[1]) });
+        else cats.push({ name: "", color: "" });
       });
     }
-    if (!items.length) { showToast("That shared list couldn't be opened"); return; }
+    data.i.slice(0, 200).forEach(function (r) {
+      if (!Array.isArray(r) || typeof r[0] !== "string") return;
+      var name = r[0].trim().slice(0, 60);
+      if (!name) return;
+      var q = parseInt(r[1], 10);
+      q = isFinite(q) && q > 0 ? Math.min(q, 99) : null;
+      var cat = "", color = "";
+      if (data.v === 2) {
+        var c = cats[r[2]];
+        if (c) { cat = c.name; color = c.color; }
+      } else if (data.v === 1) {
+        cat = typeof r[2] === "string" ? r[2].trim().slice(0, 40) : "";
+        color = okColor(r[3]);
+      }
+      items.push({ name: name, qty: q, cat: cat, color: color });
+    });
+    return items;
+  }
+
+  function showImport(items) {
     pendingImport = items;
     var ul = $("importList");
     ul.textContent = "";
@@ -1138,6 +1217,23 @@
     }
     $("importOk").textContent = "Add " + items.length + (items.length === 1 ? " item" : " items");
     importDlg.showModal();
+  }
+
+  function readIncoming() {
+    var h = location.hash;
+    var mode = h.indexOf("#z=") === 0 ? "z" : h.indexOf("#s=") === 0 ? "s" : h.indexOf("#send=") === 0 ? "send" : null;
+    if (!mode) return;
+    var body = h.slice(h.indexOf("=") + 1);
+    clearHash();
+    decodeIncoming(mode, body).then(function (data) {
+      var items = parseItems(data);
+      if (!items.length) throw new Error("empty");
+      showImport(items);
+    }).catch(function (err) {
+      showToast(err && err.message === "nodecompress"
+        ? "This browser is too old to open that link. The list is in the message text."
+        : "That shared list couldn't be opened");
+    });
   }
 
   function applyImport() {
