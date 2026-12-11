@@ -106,7 +106,7 @@
   .group h3 .gcount { font-weight: 500; font-variant-numeric: tabular-nums; }
   .dot { width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--c, #64748b); flex: none; display: inline-block; }
 
-  /* Collapsible category groups (usual items) */
+  /* Collapsible category groups (both lists) */
   details.fold {
     --c: #64748b;
     margin-top: 0.55rem;
@@ -281,6 +281,7 @@
         <h2 id="listTitle">Shopping list</h2>
         <span>
           <span class="count" id="listCount"></span>
+          <button class="link" id="listFoldAll" type="button" hidden>Close all</button>
           <button class="link" id="copyBtn" type="button">Copy list</button>
           <button class="link" id="sendBtn" type="button">Send list</button>
         </span>
@@ -408,6 +409,7 @@
     return {
       categories: cats,
       open: [],
+      closedList: [],
       items: []
     };
   }
@@ -426,6 +428,7 @@
             if (i.color === "slate" || i.color === undefined) i.color = null; // null = match the category
           });
           if (!Array.isArray(parsed.open)) parsed.open = [];
+          if (!Array.isArray(parsed.closedList)) parsed.closedList = []; // shopping-list groups the user folded (default: all open)
           return parsed;
         }
       }
@@ -517,7 +520,7 @@
     return sp;
   }
 
-  function renderInto(container, items, fold) {
+  function renderInto(container, items, fold, isOpen) {
     container.textContent = "";
     groupItems(items).forEach(function (g) {
       var wrap;
@@ -529,7 +532,7 @@
         wrap.className = "group fold";
         wrap.dataset.key = g.key;
         wrap.style.setProperty("--c", hexFor(g.color));
-        if (state.open.indexOf(g.key) !== -1) wrap.open = true;
+        if (isOpen(g.key)) wrap.open = true;
         var sum = document.createElement("summary");
         sum.appendChild(dotEl(g.color));
         sum.appendChild(textSpan("gname", g.name || "All items"));
@@ -554,35 +557,47 @@
     });
   }
 
-  // Open all / Close all for the usual-items dropdowns
-  function updateFoldAll() {
-    var all = usualEl.querySelectorAll("details.fold");
-    var btn = $("foldAll");
-    btn.hidden = all.length === 0;
-    var allOpen = all.length > 0 && Array.prototype.every.call(all, function (d) { return d.open; });
-    btn.textContent = allOpen ? "Close all" : "Open all";
-  }
-  $("foldAll").addEventListener("click", function () {
-    var all = usualEl.querySelectorAll("details.fold");
-    var allOpen = Array.prototype.every.call(all, function (d) { return d.open; });
-    if (allOpen) {
-      state.open = [];
-    } else {
-      all.forEach(function (d) { if (state.open.indexOf(d.dataset.key) === -1) state.open.push(d.dataset.key); });
+  // Open all / Close all and remembered open state, for both lists.
+  // Usual items: closed by default, state.open lists the open groups.
+  // Shopping list: open by default, state.closedList lists the folded groups.
+  function usualIsOpen(k) { return state.open.indexOf(k) !== -1; }
+  function listIsOpen(k) { return state.closedList.indexOf(k) === -1; }
+  function wireFold(el, btnId, isOpenFn, setOpenFn) {
+    var btn = $(btnId);
+    function update() {
+      var all = el.querySelectorAll("details.fold");
+      btn.hidden = all.length === 0;
+      var allOpen = all.length > 0 && Array.prototype.every.call(all, function (d) { return d.open; });
+      btn.textContent = allOpen ? "Close all" : "Open all";
     }
-    save();
-    render();
+    btn.addEventListener("click", function () {
+      var all = el.querySelectorAll("details.fold");
+      var allOpen = Array.prototype.every.call(all, function (d) { return d.open; });
+      all.forEach(function (d) { setOpenFn(d.dataset.key, !allOpen); });
+      save();
+      render();
+    });
+    // toggle doesn't bubble, so listen in the capture phase
+    el.addEventListener("toggle", function (e) {
+      var d = e.target;
+      if (!d || !d.dataset || !d.dataset.key) return;
+      setOpenFn(d.dataset.key, d.open);
+      save();
+      update();
+    }, true);
+    return update;
+  }
+  var updateUsualFold = wireFold(usualEl, "foldAll", usualIsOpen, function (k, open) {
+    var i = state.open.indexOf(k);
+    if (open && i === -1) state.open.push(k);
+    else if (!open && i !== -1) state.open.splice(i, 1);
   });
-  // Remember which categories are open (toggle doesn't bubble, so listen in the capture phase)
-  usualEl.addEventListener("toggle", function (e) {
-    var d = e.target;
-    if (!d || !d.dataset || !d.dataset.key) return;
-    var k = d.dataset.key, i = state.open.indexOf(k);
-    if (d.open && i === -1) state.open.push(k);
-    else if (!d.open && i !== -1) state.open.splice(i, 1);
-    save();
-    updateFoldAll();
-  }, true);
+  var updateListFold = wireFold(listEl, "listFoldAll", listIsOpen, function (k, open) {
+    var i = state.closedList.indexOf(k);
+    if (!open && i === -1) state.closedList.push(k);
+    else if (open && i !== -1) state.closedList.splice(i, 1);
+  });
+  function updateFoldAll() { updateUsualFold(); updateListFold(); }
 
   function fillSelect(sel, selectedId) {
     sel.textContent = "";
@@ -622,9 +637,12 @@
 
   // Make an item easy to spot: open its category and flash it after the next render
   function reveal(item) {
-    if (!item.onList) {
-      var key = item.cat && findCat(item.cat) ? item.cat : "other";
-      if (state.open.indexOf(key) === -1) state.open.push(key);
+    var key = item.cat && findCat(item.cat) ? item.cat : "other";
+    if (item.onList) {
+      var ci = state.closedList.indexOf(key);
+      if (ci !== -1) state.closedList.splice(ci, 1);
+    } else if (state.open.indexOf(key) === -1) {
+      state.open.push(key);
     }
     pendingReveal = item.id;
   }
@@ -645,8 +663,8 @@
     var usual = state.items.filter(function (i) { return !i.onList; })
       .sort(function (a, b) { return (b.uses || 0) - (a.uses || 0) || a.name.localeCompare(b.name); });
 
-    renderInto(listEl, onList, false);
-    renderInto(usualEl, usual, true);
+    renderInto(listEl, onList, true, listIsOpen);
+    renderInto(usualEl, usual, true, usualIsOpen);
     fillSelect($("newCat"), $("newCat").value);
     if (editingId && find(editingId)) fillSelect($("editCat"), find(editingId).cat);
 
@@ -679,6 +697,10 @@
       var prev = { onList: item.onList, qty: item.qty, uses: item.uses || 0 };
       item.onList = !item.onList;
       if (item.onList) item.uses = prev.uses + 1; // counts as a use each time it goes on the list
+      if (item.onList) { // never let a new item hide inside a folded group
+        var gk = item.cat && findCat(item.cat) ? item.cat : "other", gi = state.closedList.indexOf(gk);
+        if (gi !== -1) state.closedList.splice(gi, 1);
+      }
       else item.qty = null; // quantity belongs to one trip
       commit();
       showToast(item.onList ? item.name + " added to Shopping list" : item.name + " moved back to Usual items", function () {
@@ -1263,6 +1285,7 @@
       state.items.push(ni);
       created.push(ni);
     });
+    state.closedList = []; // show everything that just arrived
     commit();
     showToast("Added " + items.length + (items.length === 1 ? " item" : " items") + " to your list", function () {
       state.items = state.items.filter(function (i) { return created.indexOf(i) === -1; });
