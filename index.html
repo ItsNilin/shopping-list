@@ -17,6 +17,9 @@
     --accent: #1f5f8b;
     --accent-ink: #ffffff;
     --focus: #1f5f8b;
+    --toast-bg: #1c2530;
+    --toast-ink: #f1f5f9;
+    --toast-link: #9fd0f5;
     --radius: 14px;
     color-scheme: light;
   }
@@ -30,6 +33,9 @@
       --accent: #6db3e3;
       --accent-ink: #0d1a24;
       --focus: #6db3e3;
+      --toast-bg: #e8edf2;
+      --toast-ink: #12171d;
+      --toast-link: #1f5f8b;
       color-scheme: dark;
     }
   }
@@ -82,13 +88,14 @@
     border-radius: var(--radius); padding: 1rem;
   }
   .panel.shopping { border-color: var(--accent); border-width: 2px; }
-  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem; }
+  .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.5rem; margin-bottom: 0.25rem; }
   .panel-head h2 { font-size: 1.25rem; margin: 0; font-weight: 700; }
   .count { color: var(--muted); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
 
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .empty { color: var(--muted); margin: 0.5rem 0 0.25rem; }
 
+  /* Category groups */
   .group h3 {
     display: flex; justify-content: space-between; align-items: baseline;
     font-size: 0.98rem; font-weight: 700; color: var(--muted);
@@ -99,6 +106,7 @@
   .group h3 .gcount { font-weight: 500; font-variant-numeric: tabular-nums; }
   .dot { width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--c, #64748b); flex: none; display: inline-block; }
 
+  /* Collapsible category groups (usual items) */
   details.fold {
     --c: #64748b;
     margin-top: 0.55rem;
@@ -120,6 +128,7 @@
   details.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -0.1rem; }
   details.fold > ul { padding: 0.1rem 0.6rem 0.7rem; }
 
+  /* Items */
   li.row { display: flex; gap: 0.4rem; }
   .item {
     --c: #64748b;
@@ -146,6 +155,7 @@
   }
   .edit svg { width: 1.1rem; height: 1.1rem; }
 
+  /* Dialogs */
   dialog {
     border: 1.5px solid var(--line); border-radius: var(--radius);
     background: var(--surface); color: var(--ink);
@@ -176,6 +186,7 @@
   .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
   .dialog-actions { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 1.25rem; }
 
+  /* Category manager */
   .catrows { display: grid; gap: 0.4rem; margin-bottom: 0.9rem; max-height: 50vh; overflow-y: auto; padding: 2px; }
     .catrow { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); }
   .catrow input {
@@ -199,13 +210,60 @@
     border: 1.5px solid var(--line); background: var(--bg);
   }
 
+  /* Shared-list preview */
+  .importlist { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.35rem; max-height: 40vh; overflow-y: auto; }
+  .importlist li {
+    display: flex; gap: 0.6rem; align-items: baseline; padding: 0.5rem 0.7rem;
+    border: 1.5px solid var(--line); border-radius: 8px; background: var(--bg);
+  }
+  .importlist .iname { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .importlist .imeta { color: var(--muted); font-size: 0.85rem; }
+  .importlist .imore { color: var(--muted); border-style: dashed; }
+
+  /* First-run welcome */
+  .intro-title { font-weight: 700; margin: 0.25rem 0 0.5rem; }
+  .intro-steps { margin: 0 0 1rem; padding-left: 1.25rem; color: var(--muted); }
+  .intro-steps li { margin-bottom: 0.4rem; }
+  .intro-steps strong { color: var(--ink); }
+
+  /* Type-to-find suggestions */
+  .suggest {
+    display: grid; gap: 0.4rem; margin: -0.75rem 0 1.5rem; padding: 0.5rem;
+    background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px;
+  }
+  .suggest[hidden] { display: none; }
+  .sug {
+    display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
+    padding: 0.7rem 0.8rem; border-radius: 10px;
+    border: 1.5px solid var(--line); background: var(--bg);
+  }
+  .sug .sname { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .sug .cat { color: var(--muted); font-size: 0.85rem; }
+  .sug .act { font-weight: 700; color: var(--accent); }
+  .sug.new { border-style: dashed; }
+  .sug.on { opacity: 0.7; }
+
+  /* Confirmation highlight and undo toast */
+  .item.flash { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 50;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; gap: 0.9rem;
+    max-width: min(32rem, calc(100vw - 2rem));
+    padding: 0.7rem 0.6rem 0.7rem 1rem; border-radius: 12px;
+    background: var(--toast-bg); color: var(--toast-ink);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+  }
+  .toast[hidden] { display: none; }
+  .toast .link { color: var(--toast-link); font-weight: 700; flex: none; padding: 0.4rem 0.7rem; }
+
   @media (prefers-reduced-motion: reduce) { .item, details.fold > summary::after { transition: none; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Very Expensive Premium Shopping List</h1>
-  <p class="hint">Tap an item to move it between lists. Tap the pencil to set a quantity, category or color.</p>
+  <p class="hint">Tap an item to move it between lists. Start typing above to find an item fast. Tap the pencil to set a quantity, category or color.</p>
 
   <form class="add" id="addForm" autocomplete="off">
     <input type="text" id="newName" placeholder="New item, e.g. Oat milk" aria-label="New item name" maxlength="60">
@@ -215,6 +273,8 @@
     <button class="link" type="button" id="manageCats">Manage categories</button>
   </form>
 
+  <div class="suggest" id="suggest" role="group" aria-label="Matching items" hidden></div>
+
   <div class="sections">
     <section class="panel shopping" aria-labelledby="listTitle">
       <div class="panel-head">
@@ -222,6 +282,7 @@
         <span>
           <span class="count" id="listCount"></span>
           <button class="link" id="copyBtn" type="button">Copy list</button>
+          <button class="link" id="sendBtn" type="button">Send list</button>
         </span>
       </div>
       <div id="listEl"></div>
@@ -237,10 +298,33 @@
         </span>
       </div>
       <div id="usualEl"></div>
-      <p class="empty" id="usualEmpty" hidden>No usual items yet. Type a name above and choose Add to usual items.</p>
+      <div id="usualEmpty" hidden>
+        <p class="empty" id="usualEmptyText">Everything is on your shopping list right now.</p>
+        <div id="intro" hidden>
+          <p class="intro-title">Welcome! Here's how it works:</p>
+          <ol class="intro-steps">
+            <li>Type an item in the box above and tap <strong>Add to usual items</strong>.</li>
+            <li>When you need it, tap it to move it to your shopping list.</li>
+            <li>In the store, tap it again as you pick it up. It goes back to Usual items.</li>
+          </ol>
+          <button type="button" class="btn" id="starterBtn">Or start with common groceries</button>
+        </div>
+      </div>
     </section>
   </div>
 </main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button type="button" class="link" id="toastUndo">Undo</button></div>
+
+<dialog id="importDlg" aria-labelledby="importTitle">
+  <h3 id="importTitle">Shared shopping list</h3>
+  <p class="hint" id="importIntro">Add these items to your shopping list?</p>
+  <ul class="importlist" id="importList"></ul>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="importCancel">Cancel</button>
+    <button type="button" class="btn primary" id="importOk">Add to my list</button>
+  </div>
+</dialog>
 
 <dialog id="editor" aria-labelledby="editorTitle">
   <h3 id="editorTitle">Edit item</h3>
@@ -321,16 +405,10 @@
 
   function seed() {
     var cats = defaultCats();
-    function id(name) { return cats.filter(function (c) { return c.name === name; })[0].id; }
     return {
       categories: cats,
       open: [],
-      items: [
-        { id: uid(), name: "Milk",    qty: null, color: null,   onList: false, cat: id("Dairy") },
-        { id: uid(), name: "Eggs",    qty: null, color: null, onList: false, cat: id("Dairy") },
-        { id: uid(), name: "Bread",   qty: null, color: null, onList: false, cat: id("Bakery") },
-        { id: uid(), name: "Bananas", qty: null, color: null,  onList: false, cat: id("Produce") }
-      ]
+      items: []
     };
   }
   function load() {
@@ -344,6 +422,7 @@
           parsed.categories.forEach(function (c, idx) { if (!c.color) c.color = catColorFor(c.name, idx); });
           parsed.items.forEach(function (i) {
             if (i.cat === undefined) i.cat = null;
+            if (typeof i.uses !== "number") i.uses = 0; // times put on the list, for most-used-first
             if (i.color === "slate" || i.color === undefined) i.color = null; // null = match the category
           });
           if (!Array.isArray(parsed.open)) parsed.open = [];
@@ -475,6 +554,7 @@
     });
   }
 
+  // Open all / Close all for the usual-items dropdowns
   function updateFoldAll() {
     var all = usualEl.querySelectorAll("details.fold");
     var btn = $("foldAll");
@@ -493,7 +573,7 @@
     save();
     render();
   });
-
+  // Remember which categories are open (toggle doesn't bubble, so listen in the capture phase)
   usualEl.addEventListener("toggle", function (e) {
     var d = e.target;
     if (!d || !d.dataset || !d.dataset.key) return;
@@ -519,42 +599,100 @@
     sel.value = selectedId && findCat(selectedId) ? selectedId : "";
   }
 
+  var pendingReveal = null, toastTimer = null, undoFn = null;
+
+  function showToast(msg, undo) {
+    $("toastMsg").textContent = msg;
+    undoFn = undo || null;
+    $("toastUndo").hidden = !undoFn;
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  function hideToast() {
+    $("toast").hidden = true;
+    undoFn = null;
+    clearTimeout(toastTimer);
+  }
+  $("toastUndo").addEventListener("click", function () {
+    var fn = undoFn;
+    hideToast();
+    if (fn) fn();
+  });
+
+  // Make an item easy to spot: open its category and flash it after the next render
+  function reveal(item) {
+    if (!item.onList) {
+      var key = item.cat && findCat(item.cat) ? item.cat : "other";
+      if (state.open.indexOf(key) === -1) state.open.push(key);
+    }
+    pendingReveal = item.id;
+  }
+  function applyReveal() {
+    if (!pendingReveal) return;
+    var id = pendingReveal;
+    pendingReveal = null;
+    var btn = Array.prototype.filter.call(document.querySelectorAll(".item"), function (b) { return b.dataset.id === id; })[0];
+    if (!btn) return;
+    btn.classList.add("flash");
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (btn.scrollIntoView) btn.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    setTimeout(function () { btn.classList.remove("flash"); }, 1600);
+  }
+
   function render() {
     var onList = state.items.filter(function (i) { return i.onList; });
     var usual = state.items.filter(function (i) { return !i.onList; })
-      .sort(function (a, b) { return a.name.localeCompare(b.name); });
+      .sort(function (a, b) { return (b.uses || 0) - (a.uses || 0) || a.name.localeCompare(b.name); });
 
     renderInto(listEl, onList, false);
     renderInto(usualEl, usual, true);
     fillSelect($("newCat"), $("newCat").value);
     if (editingId && find(editingId)) fillSelect($("editCat"), find(editingId).cat);
 
+    var nothingYet = state.items.length === 0;
     $("listEmpty").hidden = onList.length > 0;
+    $("listEmpty").textContent = nothingYet
+      ? "Your shopping list will show up here."
+      : "Nothing to buy. Tap an item under Usual items to add it here.";
     $("usualEmpty").hidden = usual.length > 0;
+    $("intro").hidden = !nothingYet;
+    $("usualEmptyText").hidden = nothingYet;
     $("listCount").textContent = onList.length ? onList.length + (onList.length === 1 ? " item" : " items") : "";
     $("usualCount").textContent = usual.length ? usual.length + (usual.length === 1 ? " item" : " items") : "";
     $("copyBtn").hidden = onList.length === 0;
+    $("sendBtn").hidden = onList.length === 0;
     updateFoldAll();
+    applyReveal();
+    renderSuggest();
   }
 
   function commit() { save(); render(); }
 
-
+  // Move items between lists / open editor
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-act]");
     if (!t) return;
     var item = find(t.dataset.id);
     if (!item) return;
     if (t.dataset.act === "toggle") {
+      var prev = { onList: item.onList, qty: item.qty, uses: item.uses || 0 };
       item.onList = !item.onList;
-      if (!item.onList) item.qty = null;
+      if (item.onList) item.uses = prev.uses + 1; // counts as a use each time it goes on the list
+      else item.qty = null; // quantity belongs to one trip
       commit();
+      showToast(item.onList ? item.name + " added to Shopping list" : item.name + " moved back to Usual items", function () {
+        item.onList = prev.onList;
+        item.qty = prev.qty;
+        item.uses = prev.uses;
+        commit();
+      });
     } else if (t.dataset.act === "edit") {
       openEditor(item);
     }
   });
 
-
+  // Add new items
   var addForm = $("addForm");
   var lastTarget = "list";
   addForm.querySelectorAll("button[type=submit]").forEach(function (b) {
@@ -565,21 +703,135 @@
     var input = $("newName");
     var name = input.value.trim();
     if (!name) { input.focus(); return; }
-    var dupe = state.items.filter(function (i) { return i.name.toLowerCase() === name.toLowerCase(); })[0];
-    if (dupe) {
-      if (lastTarget === "list") dupe.onList = true;
-    } else {
-      state.items.push({ id: uid(), name: name, qty: null, color: null, onList: lastTarget === "list", cat: $("newCat").value || null });
-    }
+    addItem(name, lastTarget);
     input.value = "";
     lastTarget = "list";
+    renderSuggest();
+    input.focus();
+  });
+  // Pressing Enter in the field adds to the shopping list
+  $("newName").addEventListener("keydown", function (e) { if (e.key === "Enter") lastTarget = "list"; });
+
+  function addItem(name, target) {
+    var catId = $("newCat").value || null;
+    var lower = name.toLowerCase();
+    var existing = state.items.filter(function (i) { return i.name.toLowerCase() === lower; })[0];
+    if (existing) {
+      var wasOnList = existing.onList;
+      reveal(existing);
+      if (target === "list" && !wasOnList) {
+        var prevUses = existing.uses || 0;
+        existing.onList = true;
+        existing.uses = prevUses + 1;
+        commit();
+        showToast("Moved " + existing.name + " to Shopping list", function () { existing.onList = false; existing.uses = prevUses; commit(); });
+      } else {
+        commit();
+        showToast(existing.name + (wasOnList ? " is already on your list" : " is already in Usual items"));
+      }
+      return;
+    }
+    var item = { id: uid(), name: name, qty: null, color: null, onList: target === "list", cat: catId, uses: target === "list" ? 1 : 0 };
+    state.items.push(item);
+    var c = catId ? findCat(catId) : null;
+    reveal(item);
     commit();
+    showToast("Added " + item.name + (target === "list" ? " to Shopping list" : " to Usual items" + (c ? " \u203a " + c.name : "")), function () {
+      state.items = state.items.filter(function (i) { return i.id !== item.id; });
+      commit();
+    });
+  }
+
+  // Optional starter pack for a brand-new list (one tap, with undo)
+  var STARTERS = [
+    ["Produce", ["Bananas", "Apples", "Onions", "Potatoes"]],
+    ["Dairy", ["Milk", "Eggs", "Butter", "Cheese"]],
+    ["Bakery", ["Bread", "Tortillas"]],
+    ["Frozen", ["Frozen vegetables", "Ice cream"]],
+    ["Pantry", ["Rice", "Pasta", "Cereal", "Coffee"]],
+    ["Beverages", ["Orange juice", "Water"]],
+    ["Household", ["Paper towels", "Dish soap", "Trash bags"]],
+    ["Personal Hygiene", ["Toothpaste", "Shampoo", "Soap"]],
+    ["Pet", ["Pet food"]]
+  ];
+  $("starterBtn").addEventListener("click", function () {
+    var added = [];
+    STARTERS.forEach(function (g) {
+      var cat = state.categories.filter(function (c) { return c.name.toLowerCase() === g[0].toLowerCase(); })[0];
+      g[1].forEach(function (n) {
+        var taken = state.items.some(function (i) { return i.name.toLowerCase() === n.toLowerCase(); });
+        if (taken) return;
+        var it = { id: uid(), name: n, qty: null, color: null, onList: false, cat: cat ? cat.id : null, uses: 0 };
+        state.items.push(it);
+        added.push(it.id);
+      });
+    });
+    commit();
+    showToast("Added " + added.length + " common items", function () {
+      state.items = state.items.filter(function (i) { return added.indexOf(i.id) === -1; });
+      commit();
+    });
+  });
+
+  // Type to find: matching items appear under the box, tap one to put it on the list
+  function renderSuggest() {
+    var input = $("newName"), box = $("suggest");
+    var raw = input.value.trim(), q = raw.toLowerCase();
+    box.textContent = "";
+    if (!q) { box.hidden = true; return; }
+    var matches = state.items.filter(function (i) { return i.name.toLowerCase().indexOf(q) !== -1; })
+      .sort(function (a, b) {
+        var as = a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+        var bs = b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1;
+        return as - bs || (b.uses || 0) - (a.uses || 0) || a.name.localeCompare(b.name);
+      }).slice(0, 6);
+    matches.forEach(function (i) {
+      var el = document.createElement(i.onList ? "div" : "button");
+      el.className = "sug" + (i.onList ? " on" : "");
+      if (!i.onList) { el.type = "button"; el.dataset.sugId = i.id; }
+      el.appendChild(dotEl(colorOf(i)));
+      el.appendChild(textSpan("sname", i.name));
+      var c = i.cat ? findCat(i.cat) : null;
+      el.appendChild(textSpan("cat", i.onList ? "On your list \u2713" : (c ? c.name : "")));
+      if (!i.onList) el.appendChild(textSpan("act", "Add"));
+      box.appendChild(el);
+    });
+    var exact = state.items.some(function (i) { return i.name.toLowerCase() === q; });
+    if (!exact) {
+      var nb = document.createElement("button");
+      nb.type = "button";
+      nb.className = "sug new";
+      nb.dataset.sugNew = "1";
+      nb.appendChild(textSpan("sname", "Add \u201c" + raw + "\u201d as a new item"));
+      nb.appendChild(textSpan("act", "+"));
+      box.appendChild(nb);
+    }
+    box.hidden = false;
+  }
+  $("newName").addEventListener("input", renderSuggest);
+  $("suggest").addEventListener("click", function (e) {
+    var b = e.target.closest("button.sug");
+    if (!b) return;
+    var input = $("newName");
+    if (b.dataset.sugNew) {
+      var nm = input.value.trim();
+      if (nm) addItem(nm, "list");
+    } else {
+      var item = find(b.dataset.sugId);
+      if (!item) return;
+      var before = item.uses || 0;
+      item.onList = true;
+      item.uses = before + 1;
+      reveal(item);
+      commit();
+      showToast(item.name + " added to Shopping list", function () { item.onList = false; item.uses = before; commit(); });
+    }
+    input.value = "";
+    renderSuggest();
     input.focus();
   });
 
-  $("newName").addEventListener("keydown", function (e) { if (e.key === "Enter") lastTarget = "list"; });
-
-
+  // Item editor
   var dlg = $("editor"), editName = $("editName"), editQty = $("editQty"), swatches = $("swatches");
 
   var autoBtn = document.createElement("button");
@@ -662,16 +914,19 @@
   $("deleteBtn").addEventListener("click", function () {
     var item = find(editingId);
     if (!item) return;
-    if (window.confirm("Delete \u201c" + item.name + "\u201d?")) {
-      state.items = state.items.filter(function (i) { return i.id !== item.id; });
+    var idx = state.items.indexOf(item);
+    state.items.splice(idx, 1);
+    commit();
+    closeEditor();
+    showToast("Deleted " + item.name, function () {
+      state.items.splice(Math.min(idx, state.items.length), 0, item);
       commit();
-      closeEditor();
-    }
+    });
   });
   dlg.addEventListener("click", function (e) { if (e.target === dlg) closeEditor(); });
   dlg.addEventListener("close", function () { editingId = null; });
 
-
+  // Category manager
   var catDlg = $("catDialog"), catRows = $("catRows");
 
   function renderCatRows() {
@@ -792,7 +1047,141 @@
     } else { done(false); }
   });
 
+  // ---------- Send a list as a link ----------
+  function encodePayload(obj) {
+    var bytes = new TextEncoder().encode(JSON.stringify(obj));
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function decodePayload(str) {
+    var b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  function listText() {
+    var onList = state.items.filter(function (i) { return i.onList; });
+    return groupItems(onList).map(function (g) {
+      var lines = g.items.map(function (i) { return "\u2022 " + i.name + (i.qty ? " \u00d7" + i.qty : ""); });
+      return (g.name ? g.name + "\n" : "") + lines.join("\n");
+    }).join("\n\n");
+  }
+
+  $("sendBtn").addEventListener("click", function () {
+    var onList = state.items.filter(function (i) { return i.onList; });
+    if (!onList.length) return;
+    var payload = { v: 1, i: onList.map(function (i) {
+      var c = i.cat ? findCat(i.cat) : null;
+      return [i.name, i.qty || 0, c ? c.name : "", c ? c.color : ""];
+    }) };
+    var url;
+    try { url = location.href.split("#")[0] + "#send=" + encodePayload(payload); }
+    catch (e) { showToast("Couldn't make a link on this device"); return; }
+    var local = location.protocol === "file:";
+    var text = "Shopping list (" + onList.length + (onList.length === 1 ? " item" : " items") + ")\n" + listText();
+    if (navigator.share && !local) {
+      navigator.share({ title: "Shopping list", text: text, url: url }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        showToast(local ? "Link copied. It only opens on this computer, since this page is a local file." : "Link copied. Paste it into a message.");
+      }, function () { showToast("Couldn't copy the link"); });
+    } else {
+      showToast("Sharing isn't supported in this browser");
+    }
+  });
+
+  // ---------- Open a list someone sent ----------
+  var importDlg = $("importDlg"), pendingImport = null;
+
+  function clearHash() {
+    try { history.replaceState(null, "", location.pathname + location.search); }
+    catch (e) { location.hash = ""; }
+  }
+
+  function readIncoming() {
+    if (location.hash.indexOf("#send=") !== 0) return;
+    var data = null;
+    try { data = decodePayload(location.hash.slice(6)); } catch (e) {}
+    clearHash();
+    var items = [];
+    if (data && data.v === 1 && Array.isArray(data.i)) {
+      data.i.slice(0, 200).forEach(function (r) {
+        if (!Array.isArray(r) || typeof r[0] !== "string") return;
+        var name = r[0].trim().slice(0, 60);
+        if (!name) return;
+        var q = parseInt(r[1], 10);
+        q = isFinite(q) && q > 0 ? Math.min(q, 99) : null;
+        var cat = typeof r[2] === "string" ? r[2].trim().slice(0, 40) : "";
+        var color = typeof r[3] === "string" && COLORS.some(function (c) { return c.id === r[3]; }) ? r[3] : "";
+        items.push({ name: name, qty: q, cat: cat, color: color });
+      });
+    }
+    if (!items.length) { showToast("That shared list couldn't be opened"); return; }
+    pendingImport = items;
+    var ul = $("importList");
+    ul.textContent = "";
+    items.slice(0, 12).forEach(function (it) {
+      var li = document.createElement("li");
+      li.appendChild(textSpan("iname", it.name));
+      var meta = [it.qty ? "\u00d7" + it.qty : "", it.cat].filter(Boolean).join(" \u00b7 ");
+      if (meta) li.appendChild(textSpan("imeta", meta));
+      ul.appendChild(li);
+    });
+    if (items.length > 12) {
+      var more = document.createElement("li");
+      more.className = "imore";
+      more.textContent = "+ " + (items.length - 12) + " more";
+      ul.appendChild(more);
+    }
+    $("importOk").textContent = "Add " + items.length + (items.length === 1 ? " item" : " items");
+    importDlg.showModal();
+  }
+
+  function applyImport() {
+    var items = pendingImport;
+    pendingImport = null;
+    if (importDlg.open) importDlg.close();
+    if (!items) return;
+    var created = [], touched = [], newCats = [];
+    items.forEach(function (it) {
+      var existing = state.items.filter(function (i) { return i.name.toLowerCase() === it.name.toLowerCase(); })[0];
+      if (existing) {
+        touched.push({ item: existing, onList: existing.onList, qty: existing.qty, uses: existing.uses || 0 });
+        if (!existing.onList) { existing.onList = true; existing.uses = (existing.uses || 0) + 1; }
+        if (it.qty && !existing.qty) existing.qty = it.qty;
+        return;
+      }
+      var cat = null;
+      if (it.cat) {
+        cat = state.categories.filter(function (c) { return c.name.toLowerCase() === it.cat.toLowerCase(); })[0];
+        if (!cat) {
+          cat = { id: uid(), name: it.cat, color: it.color || catColorFor(it.cat, state.categories.length) };
+          state.categories.push(cat);
+          newCats.push(cat);
+        }
+      }
+      var ni = { id: uid(), name: it.name, qty: it.qty, color: null, onList: true, cat: cat ? cat.id : null, uses: 1 };
+      state.items.push(ni);
+      created.push(ni);
+    });
+    commit();
+    showToast("Added " + items.length + (items.length === 1 ? " item" : " items") + " to your list", function () {
+      state.items = state.items.filter(function (i) { return created.indexOf(i) === -1; });
+      state.categories = state.categories.filter(function (c) { return newCats.indexOf(c) === -1; });
+      touched.forEach(function (t) { t.item.onList = t.onList; t.item.qty = t.qty; t.item.uses = t.uses; });
+      commit();
+    });
+  }
+  $("importOk").addEventListener("click", applyImport);
+  $("importCancel").addEventListener("click", function () { pendingImport = null; if (importDlg.open) importDlg.close(); });
+  importDlg.addEventListener("close", function () { pendingImport = null; });
+  window.addEventListener("hashchange", readIncoming);
+
   render();
+  readIncoming();
 })();
 </script>
 </body>
